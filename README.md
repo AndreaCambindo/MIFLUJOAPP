@@ -15,7 +15,8 @@ Archivos: `index.html` (toda la app), `manifest.webmanifest`, `sw.js` (funciona 
 - Se puede abrir y editar el Excel a mano; la app lee los cambios (filas sin `id` se arreglan solas).
 - Sin internet la app sigue funcionando y sincroniza al volver la conexión.
 - También hay "modo local" (sin Google) para probarla.
-- **Dímelo (botón del micrófono):** escribe o dicta una frase (“gasté 45 mil en el mercado ayer”, “me entraron 800 mil de freelance”, “pagué el arriendo”, “recuérdame el viernes a las 3 la cita con el odontólogo”). Entiende montos (mil, millón, lucas), fechas (hoy, ayer, el lunes, el 15 de noviembre) y horas, y **siempre muestra lo entendido para que lo confirmes** antes de guardar. El dictado usa el navegador (en iPhone instalada en pantalla de inicio suele no estar disponible: se usa el micrófono del teclado).
+- **Dímelo (botón del lápiz):** escribe una frase (“gasté 45 mil en el mercado ayer”, “me entraron 800 mil de freelance”, “pagué el arriendo”, “recuérdame el viernes a las 3 la cita con el odontólogo”). Entiende montos (mil, millón, lucas), fechas (hoy, ayer, el lunes, el 15 de noviembre) y horas, y **siempre muestra lo entendido para que lo confirmes** antes de guardar.
+- **Inicio:** arriba el resumen (el flujo libre sale en verde con “+”, y si falta plata sale en rojo con “−”), luego las tarjetas “Tus ingresos” y “Tus gastos”, cada una con su botón Agregar.
 - **Licencias (opcional):** para venderla con código de acceso y suscripción ver `licencias/LEEME.md`.
 
 ## Puesta en marcha (una sola vez, ~15 min)

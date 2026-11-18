@@ -103,6 +103,7 @@ h2.h{font-size:20px;margin-bottom:2px}
 .hero .big{font-size:34px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:4px 0 2px}
 .hero .two{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:14px;padding-top:14px;border-top:1px solid rgba(255,255,255,.25)}
 .hero .two b{font-size:18px;display:block}
+.hero .hpos{color:#bbf7d0}.hero .hneg{color:#fff;background:#dc2626;border-radius:8px;padding:0 6px;display:inline-block!important}
 .hero button.edit{float:right;background:rgba(255,255,255,.18);color:#fff;font-size:12px;font-weight:700;padding:5px 10px;border-radius:99px}
 .seg{display:flex;height:12px;border-radius:99px;overflow:hidden;background:var(--soft);margin:6px 0 12px}
 .seg i{display:block;height:100%}
@@ -227,7 +228,7 @@ canvas.mcard{width:100%;height:auto;aspect-ratio:4/5;border-radius:16px;display:
     <main id="view"></main>
   </div>
 </div>
-<button class="fab" id="fab" data-a="dimelo" aria-label="Dímelo: registrar por texto o voz"></button>
+<button class="fab" id="fab" data-a="dimelo" aria-label="Dímelo: registrar escribiendo una frase"></button>
 <div id="modal"></div>
 <div id="welcome" class="welcome hidden"></div>
 <div id="lock" class="welcome hidden"></div>
@@ -515,7 +516,7 @@ const NAV = [['inicio','Inicio','home'],['pagos','Pagos','receipt'],['agenda','A
 function render(){
   $('#logo').innerHTML = ic('wallet');
   $('#gear').innerHTML = ic('gear');
-  $('#fab').innerHTML = ic('mic');
+  $('#fab').innerHTML = ic('pen');
   $('#mes').textContent = mesLabel(mk());
   const alertN = upcoming(3).length;
   $('#nav').innerHTML = `<div class="brand"><div class="logo">${ic('wallet')}</div>MiFlujo</div>` +
@@ -548,16 +549,30 @@ function vInicio(){
 
   return `
   <div class="hero">
-    <button class="edit" data-a="add" data-t="ingresos">+ Ingreso</button>
     <small>Ingresos del mes</small>
     <div class="big">${fmt(ing)}</div>
     <div class="two">
       <div><small>Sale este mes</small><b>${fmt(T.salida)}</b></div>
-      <div><small>${T.libre >= 0 ? 'Flujo libre' : 'Te faltan'}</small><b>${fmt(Math.abs(T.libre))}</b></div>
+      <div><small>${T.libre >= 0 ? 'Flujo libre' : 'Te faltan'}</small><b class="${T.libre >= 0 ? 'hpos' : 'hneg'}">${T.libre >= 0 ? '+' : '−'}${fmt(Math.abs(T.libre))}</b></div>
     </div>
   </div>
+  <div class="card"><h3>Tus ingresos <span class="sp"></span><button class="btn alt" style="padding:6px 10px;font-size:13px" data-a="add" data-t="ingresos">${ic('plus')}Agregar</button></h3>
+    ${(() => { const mm = mk(), l = D.ingresos.filter(i => ingresoMes2(i, mm) > 0); return l.length ? l.map(i => `
+      <div class="item" data-a="edit" data-t="ingresos" data-id="${i.id}" style="cursor:pointer"><div class="m"><b>${esc(i.nombre)}</b>
+        <small>${i.frecuencia === 'Solo una vez' ? 'Una vez · ' + fmtDate(i.fecha) : 'Todos los meses' + (i.fecha ? ' · día ' + parseD(i.fecha).getDate() : '')}</small></div><span class="amt good">${fmt(i.monto)}</span></div>`).join('')
+        + (l.length > 1 ? `<div class="item"><div class="m"><b>Total del mes</b></div><span class="amt">${fmt(T.ing)}</span></div>` : '')
+        : empty('Sin ingresos este mes', 'Agrega tu sueldo, honorarios, ventas u otros ingresos. Se suman entre sí.'); })()}
+  </div>
+  <div class="card"><h3>Tus gastos <span class="sp"></span><button class="btn alt" style="padding:6px 10px;font-size:13px" data-a="add" data-t="gastos">${ic('plus')}Agregar</button></h3>
+    ${(() => { const l = D.gastos.filter(g => (g.fecha || '').startsWith(m)).sort((x,y) => (y.fecha || '').localeCompare(x.fecha || '')); return l.length ? l.slice(0, 6).map(g => `
+      <div class="item" data-a="edit" data-t="gastos" data-id="${g.id}" style="cursor:pointer"><div class="m"><b>${esc(g.concepto || g.categoria || 'Gasto')}</b>
+        <small>${esc(g.categoria || '')}${g.fecha ? ' · ' + fmtDate(g.fecha) : ''}</small></div><span class="amt badc">−${fmt(g.monto)}</span></div>`).join('')
+        + (l.length > 6 ? `<div class="item" data-a="tab" data-v="pagos" style="cursor:pointer"><div class="m"><small>Ver los ${l.length} gastos del mes →</small></div></div>` : '')
+        + `<div class="item"><div class="m"><b>Total del mes</b></div><span class="amt">${fmt(T.gastos)}</span></div>`
+        : empty('Sin gastos este mes', 'Registra aquí lo que vas gastando: mercado, transporte, salidas…'); })()}
+  </div>
   ${nuevo ? `<div class="card"><h3>Empieza por aquí</h3><div class="note" style="margin:0 0 12px">1) Pon tu ingreso mensual. 2) Agrega tus pagos fijos. 3) Registra gastos cuando ocurran.</div>
-    <div class="row" style="flex-wrap:wrap"><button class="btn" data-a="add" data-t="ingresos">${ic('plus')}Mi ingreso</button><button class="btn alt" data-a="add" data-t="pagos">${ic('plus')}Pago fijo</button></div></div>` : ''}
+    <div class="row" style="flex-wrap:wrap"><button class="btn alt" data-a="add" data-t="pagos">${ic('plus')}Pago fijo</button></div></div>` : ''}
   <div class="card">
     <h3>¿A dónde va tu mes?</h3>
     <div class="seg">
@@ -570,13 +585,6 @@ function vInicio(){
       <div><em style="background:var(--c-gasto)"></em>Gastos<b>${fmt(T.gastos)}</b></div>
       <div><em style="background:var(--c-libre)"></em>Libre<b>${fmt(Math.max(0, T.libre))}</b></div>
     </div>
-  </div>
-  <div class="card"><h3>Tus ingresos <span class="sp"></span><button class="btn alt" style="padding:6px 10px;font-size:13px" data-a="add" data-t="ingresos">${ic('plus')}Agregar</button></h3>
-    ${(() => { const mm = mk(), l = D.ingresos.filter(i => ingresoMes2(i, mm) > 0); return l.length ? l.map(i => `
-      <div class="item" data-a="edit" data-t="ingresos" data-id="${i.id}" style="cursor:pointer"><div class="m"><b>${esc(i.nombre)}</b>
-        <small>${i.frecuencia === 'Solo una vez' ? 'Una vez · ' + fmtDate(i.fecha) : 'Todos los meses' + (i.fecha ? ' · día ' + parseD(i.fecha).getDate() : '')}</small></div><span class="amt good">${fmt(i.monto)}</span></div>`).join('')
-        + (l.length > 1 ? `<div class="item"><div class="m"><b>Total del mes</b></div><span class="amt">${fmt(T.ing)}</span></div>` : '')
-        : empty('Sin ingresos este mes', 'Agrega tu sueldo, honorarios, ventas u otros ingresos. Se suman entre sí.'); })()}
   </div>
   <div class="grid g4" style="margin-bottom:14px">
     <div class="kpi"><small>Por pagar</small><b>${fmt(T.porPagar)}</b><span>${T.nPend} pendiente${T.nPend === 1 ? '' : 's'}</span></div>
@@ -595,7 +603,7 @@ function vInicio(){
     </div>
     <div class="card"><h3>Gastos del mes por categoría</h3>
       ${cats.length ? `<div class="bars">${cats.map(([c,v]) => `<div class="b"><div><span>${esc(c)}</span><b>${fmt(v)}</b></div><i style="width:${v / maxC * 100}%"></i></div>`).join('')}</div>`
-        : empty('Sin gastos este mes', 'Registra tus gastos en la pestaña Pagos.')}
+        : empty('Sin gastos este mes', 'Agrégalos en la tarjeta «Tus gastos».')}
     </div>
   </div>`;
 }
@@ -913,7 +921,7 @@ function saveForm(form){
   else D[tab].push(Object.assign({ id:uid() }, F.def(), vals));
   closeModal(); touch(tab);
 }
-function closeModal(){ if(typeof dmRec !== 'undefined' && dmRec){ try{ dmRec.abort(); }catch(e){} dmRec = null; } $('#modal').innerHTML = ''; }
+function closeModal(){ $('#modal').innerHTML = ''; }
 
 /* ---------- Ajustes ---------- */
 function openSettings(){
@@ -998,7 +1006,6 @@ document.addEventListener('click', e => {
     case 'lic-free': licFree(v); break;
     case 'lic-release': licRelease(); break;
     case 'dimelo': dimeloOpen(); break;
-    case 'dm-mic': dmMic(); break;
     case 'dm-ex': { const b = $('#dm-t'); if(b){ b.value = v; b.focus(); } break; }
     case 'dm-paid': { const it = D[t].find(x => x.id === id); if(it && it.pagadoMes !== mk()){ it.pagadoMes = mk(); touch(t); } closeModal(); toast('Marcado como pagado ✓'); break; }
     case 'reset': if(confirm('Se borrarán los datos guardados en ESTE equipo. Tu archivo de Google Drive no se toca. ¿Continuar?')){ localStorage.removeItem(LS); location.reload(); } break;
@@ -1391,26 +1398,22 @@ function dimeloParse(text, ctx){
 /*DIMELO-END*/
 
 
-/* ---------- Dímelo: pantalla, dictado y confirmación ---------- */
-const DM_SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const DM_IOS_PWA = /iPad|iPhone|iPod/.test(navigator.userAgent) && (navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));
-let dmRec = null;
+/* ---------- Dímelo: pantalla y confirmación ---------- */
 const DM_EJ = ['Gasté 45 mil en el mercado ayer', 'Me entraron 800 mil de freelance', 'Pagué el arriendo', 'Recuérdame el viernes a las 3 la cita con el odontólogo', 'Agrega pago fijo de internet 80 mil el día 5'];
 function dimeloOpen(){
-  const mic = DM_SR && !DM_IOS_PWA;
   $('#modal').innerHTML = `<div class="ov" data-a="close-bg"><form class="sheet" id="dmf" autocomplete="off">
     <h3>Dímelo<span class="sp"></span><button type="button" class="ib" data-a="close" aria-label="Cerrar">${ic('x')}</button></h3>
     <div class="f"><label for="dm-t">Cuéntame qué pasó o qué quieres recordar</label>
       <textarea id="dm-t" rows="3" placeholder="Ej: gasté 45 mil en el mercado ayer"></textarea></div>
     <div id="dm-msg"></div>
-    <div class="acts">${mic ? `<button type="button" class="btn alt" id="dm-mic" data-a="dm-mic">${ic('mic')}<span>Hablar</span></button>` : ''}<button class="btn" type="submit">Entendido</button></div>
+    <div class="acts"><button class="btn" type="submit">Entendido</button></div>
     <div class="dmex">${DM_EJ.map(x => `<button type="button" data-a="dm-ex" data-v="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-    <div class="note">Siempre te muestro lo que entendí para que lo revises antes de guardar. ${mic ? 'El dictado lo procesa tu navegador y puede enviarse a Google o Apple; MiFlujo no guarda audio.' : 'Para hablar, toca el micrófono de tu teclado.'}</div>
+    <div class="note">Siempre te muestro lo que entendí para que lo revises antes de guardar.</div>
   </form></div>`;
   setTimeout(() => { const b = $('#dm-t'); if(b) b.focus(); }, 60);
 }
 function dimeloGo(text){
-  text = String(text || '').trim(); const box = $('#dm-msg'); if(!text){ if(box) box.innerHTML = '<div class="dmmsg">Escribe o dicta algo primero.</div>'; return; }
+  text = String(text || '').trim(); const box = $('#dm-msg'); if(!text){ if(box) box.innerHTML = '<div class="dmmsg">Escribe algo primero.</div>'; return; }
   const r = dimeloParse(text, { now:new Date(), pagos:D.pagos.filter(x => x.activo !== false).map(x => ({ id:x.id, nombre:x.nombre, tab:'pagos' })), creditos:D.creditos.map(x => ({ id:x.id, nombre:x.nombre, tab:'creditos' })) });
   if(r.tipo === 'nada'){ box.innerHTML = '<div class="dmmsg">No te entendí. Prueba con: <i>gasté 20 mil en el almuerzo</i>, <i>me entraron 1 millón de ventas</i>, <i>pagué el arriendo</i> o <i>recuérdame mañana a las 9 llamar al banco</i>.</div>'; return; }
   if(r.tipo === 'pagado'){
@@ -1421,19 +1424,6 @@ function dimeloGo(text){
   }
   openForm(r.tipo, null, r.vals, `Entendí: “${text}”. Revisa los datos y guarda.`);
 }
-function dmMic(){
-  const btn = $('#dm-mic'); if(!btn || !DM_SR) return;
-  if(dmRec){ try{ dmRec.stop(); }catch(e){} return; }
-  const r = new DM_SR(), box = $('#dm-t'), base = box.value.trim() ? box.value.trim() + ' ' : '';
-  dmRec = r; r.lang = 'es-CO'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
-  const stopT = setTimeout(() => { try{ r.stop(); }catch(e){} }, 20000);
-  const done = () => { clearTimeout(stopT); if(dmRec === r) dmRec = null; const b = $('#dm-mic'); if(b){ b.classList.remove('rec'); b.querySelector('span').textContent = 'Hablar'; } };
-  r.onresult = ev => { let s = ''; for(let i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript; const b = $('#dm-t'); if(b) b.value = base + s; };
-  r.onerror = ev => { const msg = { 'not-allowed':'Permiso de micrófono denegado. Actívalo en el navegador o escribe el texto.', 'service-not-allowed':'El dictado no está permitido en este navegador. Escribe el texto.', 'no-speech':'No te escuché. Intenta de nuevo.', 'network':'Sin conexión para el dictado.', 'audio-capture':'No encuentro el micrófono.' }[ev.error]; if(msg) toast(msg); };
-  r.onend = done;
-  try{ r.start(); btn.classList.add('rec'); btn.querySelector('span').textContent = 'Escuchando… toca para parar'; }catch(e){ done(); toast('No se pudo iniciar el micrófono'); }
-}
-
 /* ---------- Licencia de acceso ---------- */
 // El servidor (Apps Script) entrega un "pase" firmado con una clave privada. Aquí solo se verifica con la
 // clave pública: sin la privada nadie puede fabricar ni alargar un pase. El pase se renueva solo al abrir con internet.
