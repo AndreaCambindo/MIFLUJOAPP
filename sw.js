@@ -1,5 +1,5 @@
 // Service worker: la app funciona sin conexión (red primero, caché de respaldo).
-const V = 'miflujo-v4';
+const V = 'miflujo-v9';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
