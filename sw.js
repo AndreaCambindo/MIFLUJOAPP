@@ -1,5 +1,5 @@
 // Service worker: la app funciona sin conexión (red primero, caché de respaldo).
-const V = 'miflujo-v9';
+const V = 'miflujo-v11';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon.svg'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -12,7 +12,10 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   e.respondWith(
     fetch(e.request)
-      .then(r => { const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); return r; })
+      .then(r => {
+        if (!r.ok) throw new Error('http ' + r.status);   // si el sitio no responde bien (ej. 404), usa la copia guardada
+        const c = r.clone(); caches.open(V).then(x => x.put(e.request, c)); return r;
+      })
       .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
   );
 });

@@ -148,6 +148,7 @@ h2.h{font-size:20px;margin-bottom:2px}
 .progress.meta{height:12px}
 .progress.lv-warn i{background:#f59e0b}.progress.lv-bad i{background:#ef4444}
 .demo{display:flex;align-items:center;gap:10px;background:var(--info-bg);color:var(--info);border-radius:14px;padding:10px 12px;margin-bottom:12px;font-size:14px}.demo span{flex:1}.demo svg{width:20px;height:20px;flex:none}.demo .btn{padding:6px 12px;font-size:13px}
+.demo.trial{background:var(--card);color:var(--ink);border:1px solid var(--line)}.demo.trial.end{background:var(--warn-bg);color:var(--warn);border-color:transparent}.demo a.btn{padding:6px 12px;font-size:13px}a.btn{text-decoration:none}
 .lim{padding:10px 2px;border-top:1px solid var(--line);cursor:pointer}.lim:first-of-type{border-top:0}.lim .progress{margin:7px 0 4px}.lim small{color:var(--mute);font-size:12px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;background:var(--soft);border-radius:12px;padding:10px;margin:10px 0}
 .stats small{display:block;color:var(--mute);font-size:11px;font-weight:600}
@@ -258,6 +259,9 @@ const CLIENT_ID = '';
 const LICENSE_URL = '';          // dirección de la "aplicación web" de Apps Script
 const LICENSE_PUBLIC_KEY = '';   // clave pública que entrega licencias/generar-claves.html
 const SUPPORT = '';              // cómo contactarte, ej. 'soporte@tudominio.com' (se muestra en la pantalla de activación)
+const BUY_URL = '';              // link de pago o página de compra (Wompi, Mercado Pago…). Vacío = no se muestra el botón Comprar
+const PRECIO = '';               // texto del precio para el botón, ej. '$59.900 pago único'
+const PRUEBA_DIAS = 30;          // días de prueba gratis antes de pedir la licencia
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';   // solo archivos creados por esta app
 const FILE_NAME = 'MiFlujo - Datos';
@@ -374,6 +378,7 @@ const ICON = {
   pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
   left:'<path d="M15 5l-7 7 7 7"/>', right:'<path d="M9 5l7 7-7 7"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   wallet:'<path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7l12-3v3"/><circle cx="17" cy="13.5" r="1.2"/>',
   x:'<path d="M6 6l12 12M18 6L6 18"/>',
   cash:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>',
@@ -654,7 +659,9 @@ function vInicio(){
   const nuevo = !D.ingresos.length && !D.pagos.length && !D.gastos.length && !D.creditos.length && !D.inversiones.length;
   const neg = T.libre < 0;
 
+  const tr = enPrueba() && !M.demo ? trialInfo() : null;
   return `
+  ${tr ? `<div class="demo trial ${tr.left <= 5 ? 'end' : ''}">${ic('clock')}<span>${tr.left <= 5 ? `<b>Te quedan ${tr.left} día${tr.left === 1 ? '' : 's'}</b> de prueba gratis.` : `Prueba gratis: te quedan <b>${tr.left} días</b>.`}</span>${BUY_URL ? `<a class="btn" href="${esc(BUY_URL)}" target="_blank" rel="noopener">Comprar</a>` : ''}<button class="btn alt" data-a="activar">Tengo código</button></div>` : ''}
   <div class="hero">
     <small>Ingresos del mes</small>
     <div class="big">${fmt(ing)}</div>
@@ -1169,6 +1176,10 @@ function openSettings(){
     <div class="row" style="margin-bottom:6px"><div style="flex:1"><b>Notificaciones</b><div class="note" style="margin:0">Resumen diario de pagos y citas al abrir la app.</div></div>
       ${perm === 'granted' ? '<span class="tag ok">Activadas</span>' : perm === 'denied' ? '<span class="tag warn">Bloqueadas en el navegador</span>' : perm === 'unsupported' ? '<span class="tag">No disponible</span>' : '<button class="btn alt" data-a="notif">Activar</button>'}</div>
 
+    ${enPrueba() ? (() => { const t = trialInfo(); return `<div class="sec">Licencia</div>
+    <div class="card" style="box-shadow:none;margin-bottom:10px"><b>Prueba gratis</b>
+      <div class="note" style="margin:4px 0 10px">Te quedan ${t.left} día${t.left === 1 ? '' : 's'} (hasta el ${t.fin.toLocaleDateString('es', { day:'numeric', month:'long' })}). Después, MiFlujo se activa con un pago único.</div>
+      <div class="row" style="flex-wrap:wrap">${buyBtn()}<button class="btn alt" data-a="activar">Tengo un código</button></div></div>`; })() : ''}
     ${LICENCIA_ON() && Lic.code ? `<div class="sec">Licencia</div>
     <div class="card" style="box-shadow:none;margin-bottom:10px"><b>${esc(PLANES[Lic.plan] || 'Licencia activa')}</b>
       <div class="note" style="margin:4px 0 10px">${Lic.hasta ? 'Vigente hasta el ' + parseD(Lic.hasta).toLocaleDateString('es', { day:'numeric', month:'long', year:'numeric' }) : 'Sin vencimiento'} · Código ${esc(Lic.code.slice(0, 8))}…</div>
@@ -1264,11 +1275,16 @@ document.addEventListener('click', e => {
     case 'lic-retry': licenseGate().then(ok => { if(ok) unlock(false); }); break;
     case 'lic-free': licFree(v); break;
     case 'lic-release': licRelease(); break;
+    case 'activar': openActivate(); break;
     case 'reset': if(confirm('Se borrarán los datos guardados en ESTE equipo. Tu archivo de Google Drive no se toca. ¿Continuar?')){ localStorage.removeItem(LS); location.reload(); } break;
   }
 });
 document.addEventListener('submit', e => {
   if(e.target.id === 'f'){ e.preventDefault(); saveForm(e.target); }
+  if(e.target.id === 'cidf'){ e.preventDefault(); const x = $('#cid2').value.trim();
+    if(!/\.apps\.googleusercontent\.com$/.test(x)){ toast('Ese ID no parece correcto: debe terminar en .apps.googleusercontent.com'); return; }
+    localStorage.setItem('miflujo_cid', x); closeModal(); connect(); }
+  if(e.target.id === 'actf'){ e.preventDefault(); activateFromModal(); }
   if(e.target.id === 'abf'){ e.preventDefault(); const t = D.metas.find(x => x.id === e.target.dataset.id), v = num($('#ab-m').value);
     if(t && v){ const antes = metaCalc(t).lista; t.ahorrado = Math.max(0, (t.ahorrado || 0) + v); closeModal(); touch('metas'); toast(!antes && metaCalc(t).lista ? '¡Meta cumplida! 🎉' : 'Abono guardado ✓'); } }
   if(e.target.id === 'lockf'){ e.preventDefault(); lockTry($('#lic-code').value); }
@@ -1388,7 +1404,7 @@ async function ensureTabs(){   // por si alguien borró una hoja a mano
   miss.forEach(n => { if(!M.dirty.includes(n)) M.dirty.push(n); });
 }
 function toRows(n){
-  if(n === 'config') return [['moneda', D.config.moneda]];
+  if(n === 'config') return [['moneda', D.config.moneda], ['inicioPrueba', D.config.inicioPrueba || '']];
   return D[n].map(o => TABS[n].cols.map(([k,t]) => t === 'b' ? !!o[k] : t === 'n' ? (o[k] ?? 0) : (o[k] ?? '')));
 }
 async function pushTab(n){
@@ -1434,7 +1450,7 @@ async function pullAll(){
     const rows = ((r.valueRanges || [])[i] || {}).values || [];
     if(n === 'config'){
       const c = {}; rows.forEach(x => { if(x[0]) c[String(x[0])] = x[1]; });
-      D.config = { ingreso:num(c.ingreso), moneda:MONEDAS.includes(c.moneda) ? c.moneda : (D.config.moneda || 'COP') }; return;
+      D.config = { ingreso:num(c.ingreso), moneda:MONEDAS.includes(c.moneda) ? c.moneda : (D.config.moneda || 'COP'), inicioPrueba:/^\d{4}-\d{2}-\d{2}$/.test(String(c.inicioPrueba || '')) ? String(c.inicioPrueba) : (D.config.inicioPrueba || '') }; return;
     }
     const cols = TABS[n].cols, out = []; let fixed = false;
     rows.forEach(x => {
@@ -1463,8 +1479,16 @@ async function pullNow(manual){
   try{ await loadGIS(); await getToken(false); await pullAll(); render(); await flush(); if(manual) toast('Datos actualizados desde tu Drive'); }
   catch(e){ syncErr(e); }
 }
+function askCid(){   // pide el ID de cliente si todavía no está configurado (útil mientras pruebas)
+  $('#modal').innerHTML = `<div class="ov" data-a="close-bg"><form class="sheet" id="cidf">
+    <h3>Conectar con Google<span class="sp"></span><button type="button" class="ib" data-a="close" aria-label="Cerrar">${ic('x')}</button></h3>
+    <div class="f"><label for="cid2">ID de cliente de Google</label><input id="cid2" placeholder="123456-abc.apps.googleusercontent.com" autocomplete="off" required></div>
+    <div class="note" style="margin:0 0 12px">Es el ID que creaste en Google Cloud (termina en <b>.apps.googleusercontent.com</b>). Se guarda en este equipo. Tus datos de aquí se copian a tu Drive al conectar.</div>
+    <div class="acts"><button class="btn" type="submit">Guardar y conectar</button></div></form></div>`;
+  setTimeout(() => { const b = $('#cid2'); if(b) b.focus(); }, 60);
+}
 async function connect(){
-  const cid = getCid(); if(!cid){ toast('Falta el ID de cliente de Google'); return; }
+  const cid = getCid(); if(!cid){ askCid(); return; }
   if(!/^https?:/.test(location.protocol)){ toast('Para conectar con Google abre la app desde su dirección web (https)'); return; }
   setSync('busy');
   try{
@@ -1599,11 +1623,53 @@ async function licActivar(code){
   Lic.seen = Math.max(Lic.seen || 0, pl.i); saveLic();
   return r;
 }
+/* ---------- Prueba gratis ----------
+   Empieza sola la primera vez que se abre la app. La fecha de inicio se guarda en este equipo y en el Excel
+   de la persona (Config → inicioPrueba), y se usa la más antigua: reinstalar no reinicia la prueba si usa
+   la misma cuenta de Google. Atrasar el reloj del celular tampoco la alarga. */
+const TK = 'miflujo_trial';
+function trialInfo(){
+  let t = {}; try{ t = JSON.parse(localStorage.getItem(TK) || '{}'); }catch(e){}
+  const now = Date.now();
+  if(!t.start) t.start = now;
+  const cfg = D.config && D.config.inicioPrueba ? parseD(D.config.inicioPrueba).getTime() : 0;
+  if(cfg && cfg < t.start) t.start = cfg;
+  t.seen = Math.max(t.seen || 0, now);
+  try{ localStorage.setItem(TK, JSON.stringify(t)); }catch(e){}
+  const ini = iso(new Date(t.start));
+  if(M.mode && !M.demo && D.config.inicioPrueba !== ini && (!D.config.inicioPrueba || ini < D.config.inicioPrueba)){ D.config.inicioPrueba = ini; markDirty('config'); save(); }
+  const used = (Math.max(now, t.seen) - t.start) / 864e5;
+  return { left:Math.max(0, Math.ceil(PRUEBA_DIAS - used)), fin:new Date(t.start + PRUEBA_DIAS * 864e5) };
+}
+const enPrueba = () => LICENCIA_ON() && !Lic.code;
+const buyBtn = cls => BUY_URL ? `<a class="btn ${cls || ''}" href="${esc(BUY_URL)}" target="_blank" rel="noopener">${ic('wallet')}Comprar MiFlujo${PRECIO ? ' · ' + esc(PRECIO) : ''}</a>` : '';
+function openActivate(){
+  $('#modal').innerHTML = `<div class="ov" data-a="close-bg"><form class="sheet" id="actf">
+    <h3>Activar MiFlujo<span class="sp"></span><button type="button" class="ib" data-a="close" aria-label="Cerrar">${ic('x')}</button></h3>
+    <div class="f"><label for="act-c">Código de licencia</label><input id="act-c" placeholder="MFL-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" required></div>
+    <div class="lockerr hidden" id="act-err"></div>
+    <div class="note" style="margin:0 0 12px">Es el código que te llegó al comprar. Con el pago único, MiFlujo queda activado para siempre en este equipo.</div>
+    <div class="acts">${buyBtn('alt')}<button class="btn" type="submit">Activar</button></div></form></div>`;
+  setTimeout(() => { const b = $('#act-c'); if(b) b.focus(); }, 60);
+}
+async function activateFromModal(){
+  const code = $('#act-c').value.trim(), err = $('#act-err'), b = document.querySelector('#actf button[type=submit]'); if(!code) return;
+  b.disabled = true; b.textContent = 'Verificando…';
+  const fail = m => { err.textContent = m; err.classList.remove('hidden'); b.disabled = false; b.textContent = 'Activar'; };
+  try{
+    const r = await licActivar(code);
+    if(r.ok){ closeModal(); render(); toast(r.licencia && r.licencia.plan === 'unico' ? '¡MiFlujo activado para siempre!' : '¡MiFlujo activado!'); }
+    else fail(r.error === 'dispositivos_llenos' ? `Este código ya está en ${r.max} dispositivos. Libera uno desde Ajustes en otro equipo.` : (r.mensaje || 'No se pudo activar.'));
+  }catch(e){ fail(e.bad ? e.message : 'Necesitas internet un momento para activar. Conéctate y vuelve a intentar.'); }
+}
 /** true = se puede usar la app. false = quedó la pantalla de activación. */
 async function licenseGate(){
   if(!LICENCIA_ON()) return true;
   if(!(window.crypto && crypto.subtle)){ showLock({ error:'clave', mensaje:'Abre MiFlujo desde su dirección web (https) para activar la licencia.' }); return false; }
-  if(!Lic.code || !Lic.pase){ showLock(pendingCode ? { error:'' } : null); return false; }
+  if(!Lic.code || !Lic.pase){
+    if(!pendingCode && trialInfo().left > 0) return true;   // en prueba gratis: no se necesita código ni internet
+    showLock(pendingCode ? { error:'' } : { error:'prueba_fin' }); return false;
+  }
   const pl = await paseVerify(Lic.pase);
   if(paseState(pl) === 'ok'){
     Lic.seen = Math.max(Lic.seen || 0, Date.now()); saveLic();
@@ -1621,7 +1687,8 @@ function showLock(info){
   info = info || {}; locked = true;
   const e = info.error || '', hasData = D.ingresos.length + D.pagos.length + D.gastos.length + D.agenda.length + D.inversiones.length + D.creditos.length > 0;
   let title = 'Activa MiFlujo', msg = 'Pega el código de licencia que recibiste al comprar.', err = '', showCode = true, retry = false;
-  if(e === 'vencida'){ title = 'Tu licencia venció'; msg = (info.mensaje ? info.mensaje + ' ' : '') + 'Renueva tu plan y pega aquí tu código para seguir registrando. Tus datos siguen intactos.'; }
+  if(e === 'prueba_fin'){ title = 'Tu prueba gratis terminó'; msg = `Usaste MiFlujo ${PRUEBA_DIAS} días. Para seguir, compra tu licencia de pago único y pega aquí el código que te llega. Tus datos siguen intactos.`; }
+  else if(e === 'vencida'){ title = 'Tu licencia venció'; msg = (info.mensaje ? info.mensaje + ' ' : '') + 'Renueva tu plan y pega aquí tu código para seguir registrando. Tus datos siguen intactos.'; }
   else if(e === 'revocada'){ title = 'Licencia desactivada'; msg = info.mensaje || 'Esta licencia ya no está activa.'; }
   else if(e === 'dispositivos_llenos'){ title = 'Demasiados dispositivos'; msg = 'Este código ya está en ' + info.max + ' dispositivos. Libera uno para usar este.'; }
   else if(e === 'offline'){ title = 'Necesitamos conexión'; msg = 'Para renovar tu acceso la app necesita internet un momento. Conéctate y vuelve a intentar.'; showCode = !Lic.code; retry = !!Lic.code; }
@@ -1632,6 +1699,7 @@ function showLock(info){
   $('#lock').innerHTML = `<div class="box"><div class="logo">${ic('wallet')}</div><h1>${title}</h1><p>${esc(msg)}</p>
     ${err ? `<div class="lockerr">${esc(err)}</div>` : ''}${devs}
     ${showCode ? `<form id="lockf"><div class="f" style="text-align:left"><label for="lic-code">Código de licencia</label><input id="lic-code" value="${esc(pendingCode || Lic.code)}" placeholder="MFL-XXXX-XXXX-XXXX" autocomplete="off" autocapitalize="characters" spellcheck="false" required></div><button class="btn block" type="submit">Activar</button></form>` : ''}
+    ${showCode && BUY_URL ? `<div style="margin-top:10px">${buyBtn('block alt')}</div>` : ''}
     ${retry ? '<button class="btn block" data-a="lic-retry">Reintentar</button>' : ''}
     ${hasData ? '<button class="btn alt block" data-a="lic-export">Exportar mis datos</button>' : ''}
     ${SUPPORT ? `<div class="note" style="margin-top:14px">¿Dudas? ${esc(SUPPORT)}</div>` : ''}</div>`;
